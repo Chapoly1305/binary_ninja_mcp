@@ -1,5 +1,6 @@
 import sys as _sys
 import traceback as _tb
+import json as _json
 
 
 # Install a very-early excepthook so any ImportError at module import time is captured.
@@ -115,6 +116,19 @@ def get_text(endpoint: str, params: dict | None = None, timeout: float | None = 
             return f"Error {response.status_code}: {response.text.strip()}"
     except Exception as e:
         return f"Request failed: {e!s}"
+
+
+def json_response_to_text(data) -> str:
+    """Normalize JSON-like API responses into a single string for FastMCP string tools."""
+    if data is None:
+        return "Error: no response"
+    if isinstance(data, str):
+        return data
+    if isinstance(data, dict) and data.get("error"):
+        return f"Error: {data['error']}"
+    if isinstance(data, (dict, list, tuple)):
+        return _json.dumps(data, indent=2, ensure_ascii=False)
+    return str(data)
 
 
 def safe_post(endpoint: str, data: dict | str) -> str:
@@ -421,7 +435,7 @@ def get_comment(address: str) -> str:
     """
     Get the comment at a specific address.
     """
-    return safe_get("comment", {"address": address})[0]
+    return json_response_to_text(get_json("comment", {"address": address}))
 
 
 @mcp.tool()
@@ -429,7 +443,7 @@ def get_function_comment(function_name: str) -> str:
     """
     Get the comment for a function.
     """
-    return safe_get("comment/function", {"name": function_name})[0]
+    return json_response_to_text(get_json("comment/function", {"name": function_name}))
 
 
 @mcp.tool()
@@ -596,7 +610,7 @@ def get_binary_status() -> str:
     """
     Get the current status of the loaded binary.
     """
-    return safe_get("status")[0]
+    return json_response_to_text(get_json("status"))
 
 
 @mcp.tool()
@@ -680,7 +694,7 @@ def function_at(address: str) -> str:
     """
     Retrive the name of the function the address belongs to. Address must be in hexadecimal format 0x00001
     """
-    return safe_get("functionAt", {"address": address})
+    return json_response_to_text(get_json("functionAt", {"address": address}))
 
 
 @mcp.tool()
@@ -688,7 +702,7 @@ def get_user_defined_type(type_name: str) -> str:
     """
     Retrive definition of a user defined type (struct, enumeration, typedef, union)
     """
-    return safe_get("getUserDefinedType", {"name": type_name})
+    return json_response_to_text(get_json("getUserDefinedType", {"name": type_name}))
 
 
 @mcp.tool()
@@ -795,14 +809,7 @@ def get_type_info(type_name: str) -> str:
     """
     Resolve a type name and return its declaration and details (kind, members, enum values).
     """
-    data = get_json("getTypeInfo", {"name": type_name}, timeout=None)
-    if not data:
-        return "Error: no response"
-    if "error" in data:
-        return f"Error: {data.get('error')}"
-    import json as _json
-
-    return _json.dumps(data, indent=2, ensure_ascii=False)
+    return json_response_to_text(get_json("getTypeInfo", {"name": type_name}, timeout=None))
 
 
 @mcp.tool()
